@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>以 Numerical Recipes 的 rkdumb/rk4 求解二、三、四階常微分方程</title><meta name="description" content="Fortran 77 · 四階隆巨-庫塔法 · 附解析解與收斂驗算"><style>:root{--bg:#fff;--fg:#1d1d1f;--mut:#6b6b70;--bd:#d8d8de;--cd:#f4f4f7;--ac:#0b5fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--fg:#ececf0;--mut:#9a9aa3;--bd:#34343a;--cd:#1e1e22;--ac:#6ea0ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:860px;margin:0 auto;padding:2rem 1.2rem 4rem}h1{font-size:1.7rem}h2{margin-top:2.2rem;border-bottom:1px solid var(--bd);padding-bottom:.3rem}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border:1px solid var(--bd);padding:.4rem .6rem;text-align:left}th{background:var(--cd)}
+pre{background:var(--cd);border:1px solid var(--bd);padding:1rem;overflow-x:auto;font-size:.8rem;line-height:1.5;border-radius:6px}code{font-family:ui-monospace,Menlo,monospace}
+a{color:var(--ac)}.m{color:var(--mut)}</style></head><body><main><h1>以 Numerical Recipes 的 rkdumb/rk4 求解二、三、四階常微分方程</h1><p class="m">Fortran 77 · 四階隆巨-庫塔法 · 附解析解與收斂驗算</p><h2>方法</h2><p>高階 ODE 降階為一階系統 u′ = f(t,u)，u = (y, y′, …, y⁽ⁿ⁻¹⁾)，再以《Numerical Recipes in Fortran 77》的 <code>rkdumb</code>（內部呼叫 <code>rk4</code>）積分，區間 t ∈ [0, 2]。書中程式未修改，以 <code>-fdefault-real-8</code> 編成倍精度。</p>
+<h2>題目與解析解</h2><div class="t"><table><tr><th>階</th><th>方程式</th><th>初始條件</th><th>解析解</th></tr><tr><td>2</td><td>y″+3y′+2y = e<sup>−3t</sup></td><td>y(0)=1, y′(0)=0</td><td>2.5e<sup>−t</sup> − 2e<sup>−2t</sup> + 0.5e<sup>−3t</sup></td></tr><tr><td>3</td><td>y‴+3y″+3y′+y = 0</td><td>y(0)=1, y′(0)=y″(0)=0</td><td>(1 + t + t²/2)e<sup>−t</sup></td></tr><tr><td>4</td><td>y⁗+5y″+4y = 0</td><td>y(0)=1, 其餘導數為 0</td><td>(4cos t − cos 2t)/3</td></tr></table></div>
+<h2>驗算結果</h2><p>步長減半時，四階方法的誤差應縮小約 16 倍。</p><div class="t"><table><tr><th>題</th><th>最大誤差 h=0.2</th><th>h=0.1</th><th>h=0.05</th><th>誤差比</th><th>解析解代回 ODE 殘差</th></tr><tr><td>2 階</td><td>4.05×10⁻⁵</td><td>2.28×10⁻⁶</td><td>1.35×10⁻⁷</td><td>17.8、16.9</td><td>8.9×10⁻¹⁶</td></tr><tr><td>3 階</td><td>2.26×10⁻⁵</td><td>1.21×10⁻⁶</td><td>7.06×10⁻⁸</td><td>18.6、17.2</td><td>4.2×10⁻¹⁶</td></tr><tr><td>4 階</td><td>1.77×10⁻⁴</td><td>1.34×10⁻⁵</td><td>9.06×10⁻⁷</td><td>13.2、14.8</td><td>7.1×10⁻¹⁵</td></tr></table></div>
+<p>誤差比接近 16，符合 O(h⁴)；殘差在機器精度內，表示解析解與初值無誤。</p>
+<h2>執行輸出</h2><pre><code>
+===== 題1 (2階): y&#x27;&#x27;+3y&#x27;+2y = exp(-3t)             
+初值 y,y&#x27;,... =    1.000   0.000
+   t        RK4(h=0.2)        解析解          |誤差|
+  0.0     1.0000000000     1.0000000000    0.00E+00
+  0.2     0.9805959398     0.9805926087    3.33E-06
+  0.4     0.9277253767     0.9277392928    1.39E-05
+  0.6     0.8522603414     0.8522901105    2.98E-05
+  0.8     0.7648498423     0.7648883509    3.85E-05
+  1.0     0.6738810376     0.6739215706    4.05E-05
+  1.2     0.5851735311     0.5852114844    3.80E-05
+  1.4     0.5023371980     0.5023700730    3.29E-05
+  1.6     0.4273048878     0.4273317606    2.69E-05
+  1.8     0.3608371192     0.3608580661    2.09E-05
+  2.0     0.3029306656     0.3029463064    1.56E-05
+最大誤差 (h=0.2,0.1,0.05):   4.053E-05  2.277E-06  1.349E-07
+誤差比 (理論≈16)         :   17.800  16.885
+解析解代回ODE最大殘差      :   8.88E-16
+
+===== 題2 (3階): y&#x27;&#x27;&#x27;+3y&#x27;&#x27;+3y&#x27;+y = 0               
+初值 y,y&#x27;,... =    1.000   0.000   0.000
+   t        RK4(h=0.2)        解析解          |誤差|
+  0.0     1.0000000000     1.0000000000    0.00E+00
+  0.2     0.9988666667     0.9988515188    1.51E-05
+  0.4     0.9920952044     0.9920736681    2.15E-05
+  0.6     0.9769073552     0.9768847122    2.26E-05
+  0.8     0.9525981941     0.9525774039    2.08E-05
+  1.0     0.9197160919     0.9196986029    1.75E-05
+  1.2     0.8795007874     0.8794870988    1.37E-05
+  1.4     0.8335076936     0.8334977381    9.96E-06
+  1.6     0.7833650896     0.7833584898    6.60E-06
+  1.8     0.7306248512     0.7306210859    3.77E-06
+  2.0     0.6766779073     0.6766764162    1.49E-06
+最大誤差 (h=0.2,0.1,0.05):   2.264E-05  1.214E-06  7.058E-08
+誤差比 (理論≈16)         :   18.644  17.208
+解析解代回ODE最大殘差      :   4.16E-16
+
+===== 題3 (4階): y&#x27;&#x27;&#x27;&#x27;+5y&#x27;&#x27;+4y = 0                 
+初值 y,y&#x27;,... =    1.000   0.000   0.000   0.000
+   t        RK4(h=0.2)        解析解          |誤差|
+  0.0     1.0000000000     1.0000000000    0.00E+00
+  0.2     0.9997333333     0.9997351058    1.77E-06
+  0.4     0.9958218489     0.9958457556    2.39E-05
+  0.6     0.9796011178     0.9796615684    6.05E-05
+  0.8     0.9385754927     0.9386754532    1.00E-04
+  1.0     0.8589905006     0.8591186867    1.28E-04
+  1.2     0.7288100145     0.7289415778    1.32E-04
+  1.4     0.5405961986     0.5406969708    1.01E-04
+  1.6     0.2937986526     0.2938322289    3.36E-05
+  1.8    -0.0039529387    -0.0040166541    6.37E-05
+  2.0    -0.3368046742    -0.3369812418    1.77E-04
+最大誤差 (h=0.2,0.1,0.05):   1.766E-04  1.343E-05  9.060E-07
+誤差比 (理論≈16)         :   13.152  14.818
+解析解代回ODE最大殘差      :   7.11E-15
+</code></pre><h2>原始碼 rk4_nr.f</h2><pre><code>C ===============================================================
+C  rk4_nr.f
+C  使用 Numerical Recipes 的 rkdumb / rk4 求解二、三、四階 ODE 並驗算
+C  (rk4.f, rkdumb.f 為書中原始檔，未做任何修改)
+C
+C  題1 (2階): y&#x27;&#x27;+3y&#x27;+2y = exp(-3t),  y(0)=1,y&#x27;(0)=0
+C             解析解 y = 2.5e^-t - 2e^-2t + 0.5e^-3t
+C  題2 (3階): y&#x27;&#x27;&#x27;+3y&#x27;&#x27;+3y&#x27;+y = 0,    y(0)=1,y&#x27;(0)=y&#x27;&#x27;(0)=0
+C             解析解 y = (1+t+t^2/2) e^-t
+C  題3 (4階): y&#x27;&#x27;&#x27;&#x27;+5y&#x27;&#x27;+4y = 0,      y(0)=1,y&#x27;(0)=y&#x27;&#x27;(0)=y&#x27;&#x27;&#x27;(0)=0
+C             解析解 y = (4cos t - cos 2t)/3
+C
+C  書中程式為單精度 REAL；以 -fdefault-real-8 編譯可把 REAL 提升
+C  為倍精度而不必改動書中原始碼。
+C  編譯: gfortran -O2 -fdefault-real-8 -std=legacy -o rk4_nr \
+C            rk4_nr.f N_Recipe/rkdumb.f N_Recipe/rk4.f
+C ===============================================================
+      PROGRAM rk4nr
+      IMPLICIT NONE
+      INTEGER NMAX,NSTPMX
+      PARAMETER (NMAX=50,NSTPMX=200)
+      REAL xx(NSTPMX),y(NMAX,NSTPMX)
+      COMMON /path/ xx,y
+      EXTERNAL derivs1,derivs2,derivs3
+      INTEGER id,n,j,k,ns,nsteps(3)
+      REAL vstart(NMAX),d(0:4),emax(3),tend,x1,res,resmax,t,dy(NMAX)
+      CHARACTER*34 names(3)
+      DATA nsteps /10,20,40/
+      names(1)=&quot;y&#x27;&#x27;+3y&#x27;+2y = exp(-3t)&quot;
+      names(2)=&quot;y&#x27;&#x27;&#x27;+3y&#x27;&#x27;+3y&#x27;+y = 0&quot;
+      names(3)=&quot;y&#x27;&#x27;&#x27;&#x27;+5y&#x27;&#x27;+4y = 0&quot;
+      x1=0.
+      tend=2.
+      DO 100 id=1,3
+        n=id+1
+C       初值取自解析解 t=0
+        CALL exact(id,n,0.,d)
+        DO 10 k=1,n
+          vstart(k)=d(k-1)
+10      CONTINUE
+        WRITE(*,&#x27;(/,A,I1,A,I1,A,A)&#x27;) &#x27;===== 題&#x27;,id,&#x27; (&#x27;,n,&#x27;階): &#x27;,
+     &amp;       names(id)
+        WRITE(*,&#x27;(A,4F8.3)&#x27;) &#x27;初值 y,y&#x27;&#x27;,... = &#x27;,(vstart(k),k=1,n)
+        DO 50 j=1,3
+          ns=nsteps(j)
+          IF (id.EQ.1) CALL rkdumb(vstart,n,x1,tend,ns,derivs1)
+          IF (id.EQ.2) CALL rkdumb(vstart,n,x1,tend,ns,derivs2)
+          IF (id.EQ.3) CALL rkdumb(vstart,n,x1,tend,ns,derivs3)
+C         rkdumb 的結果在 COMMON /path/ : xx(k), y(i,k), k=1..ns+1
+          emax(j)=0.
+          DO 20 k=1,ns+1
+            CALL exact(id,n,xx(k),d)
+            emax(j)=MAX(emax(j),ABS(y(1,k)-d(0)))
+20        CONTINUE
+          IF (j.EQ.1) THEN
+            WRITE(*,&#x27;(A)&#x27;)
+     &amp;   &#x27;   t        RK4(h=0.2)        解析解          |誤差|&#x27;
+            DO 30 k=1,ns+1
+              CALL exact(id,n,xx(k),d)
+              WRITE(*,&#x27;(F5.1,2X,F15.10,2X,F15.10,2X,1PE10.2)&#x27;)
+     &amp;             xx(k),y(1,k),d(0),ABS(y(1,k)-d(0))
+30          CONTINUE
+          ENDIF
+50      CONTINUE
+        WRITE(*,&#x27;(A,1P3E11.3)&#x27;)
+     &amp;       &#x27;最大誤差 (h=0.2,0.1,0.05): &#x27;,(emax(j),j=1,3)
+        WRITE(*,&#x27;(A,2F8.3,A)&#x27;)
+     &amp;       &#x27;誤差比 (理論≈16)         : &#x27;,emax(1)/emax(2),
+     &amp;       emax(2)/emax(3)
+C       驗算: 解析解代回 ODE  F(t,y,...,y^(n-1)) - y^(n)
+        resmax=0.
+        DO 60 k=0,200
+          t=k*tend/200.
+          CALL exact(id,n,t,d)
+          IF (id.EQ.1) CALL derivs1(t,d,dy)
+          IF (id.EQ.2) CALL derivs2(t,d,dy)
+          IF (id.EQ.3) CALL derivs3(t,d,dy)
+          res=ABS(dy(n)-d(n))
+          resmax=MAX(resmax,res)
+60      CONTINUE
+        WRITE(*,&#x27;(A,1PE10.2)&#x27;) &#x27;解析解代回ODE最大殘差      : &#x27;,resmax
+100   CONTINUE
+      END
+
+C --- 降階後的一階系統 (書中 derivs 的介面: derivs(x,y,dydx)) ---
+      SUBROUTINE derivs1(x,y,dydx)
+      REAL x,y(*),dydx(*)
+      dydx(1)=y(2)
+      dydx(2)=EXP(-3.*x)-3.*y(2)-2.*y(1)
+      RETURN
+      END
+
+      SUBROUTINE derivs2(x,y,dydx)
+      REAL x,y(*),dydx(*)
+      dydx(1)=y(2)
+      dydx(2)=y(3)
+      dydx(3)=-3.*y(3)-3.*y(2)-y(1)
+      RETURN
+      END
+
+      SUBROUTINE derivs3(x,y,dydx)
+      REAL x,y(*),dydx(*)
+      dydx(1)=y(2)
+      dydx(2)=y(3)
+      dydx(3)=y(4)
+      dydx(4)=-5.*y(3)-4.*y(1)
+      RETURN
+      END
+
+C --- 解析解及其 0..n 階導數 d(0:n) ---
+      SUBROUTINE exact(id,n,t,d)
+      INTEGER id,n,k
+      REAL t,d(0:4),c(3),r(3),p,p1,p2,p3,e,pi
+      DATA c /2.5,-2.,0.5/, r /-1.,-2.,-3./
+      pi=4.*ATAN(1.)
+      IF (id.EQ.1) THEN
+        DO 10 k=0,n
+          d(k)=c(1)*r(1)**k*EXP(r(1)*t)+c(2)*r(2)**k*EXP(r(2)*t)
+     &amp;        +c(3)*r(3)**k*EXP(r(3)*t)
+10      CONTINUE
+      ELSE IF (id.EQ.2) THEN
+        e=EXP(-t)
+        p=1.+t+0.5*t*t
+        p1=1.+t
+        p2=1.
+        p3=0.
+        d(0)=p*e
+        d(1)=(p1-p)*e
+        d(2)=(p2-2.*p1+p)*e
+        d(3)=(p3-3.*p2+3.*p1-p)*e
+      ELSE
+        DO 20 k=0,n
+          d(k)=(4.*COS(t+k*pi/2.)-2.**k*COS(2.*t+k*pi/2.))/3.
+20      CONTINUE
+      ENDIF
+      RETURN
+      END
+</code></pre><h2>書中常式</h2><p class="m">書中原始碼 (rk4.f、rkdumb.f、gaussj.f) 受著作權保護，未隨本專案散布；請自行將其放入 <code>N_Recipe/</code> 資料夾後執行 <code>sh build.sh</code>。</p><h2>檔案</h2><p><a href="rk4_nr.f">rk4_nr.f</a> | <a href="rk4_nr_output.txt">rk4_nr_output.txt</a> | <a href="README.md">README.md</a></p></main></body></html>
